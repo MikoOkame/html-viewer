@@ -243,6 +243,54 @@ body.dragging .empty-hit{
   function setLoading(on){
     document.getElementById('loading').classList.toggle('on', !!on);
   }
+  // iPhone：中のページの入力欄に触れたときの自動拡大を止める。
+  // maximum-scale=1 を常に入れると中のボタンが押せなくなった（N、2026-12-19）ので、
+  // 欄に指が触れてからフォーカスが済むまでの間だけ入れて、すぐ外す。
+  // 中のページの viewport は iframe では使われないため、外側（このページ）の viewport を差し替える。
+  var IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  var vpMeta=document.querySelector('meta[name="viewport"]');
+  var VP_BASE=vpMeta?vpMeta.getAttribute('content'):'';
+  var vpTimer=null;
+  function zoomLock(ms){
+    if(!vpMeta) return;
+    vpMeta.setAttribute('content', VP_BASE+', maximum-scale=1');
+    clearTimeout(vpTimer);
+    vpTimer=setTimeout(zoomUnlock, ms);
+  }
+  function zoomUnlock(){
+    clearTimeout(vpTimer);
+    vpTimer=null;
+    if(vpMeta) vpMeta.setAttribute('content', VP_BASE);
+  }
+  window.addEventListener('message', function(e){
+    if(!IOS||!frame||e.source!==frame.contentWindow) return;
+    var d=e.data;
+    if(!d||typeof d!=='object') return;
+    if(d.hvZoom==='lock') zoomLock(1500);
+    else if(d.hvZoom==='focus'&&vpTimer) zoomLock(500);
+  });
+  // 中のページの先頭に入れる見張り。欄に触れた・フォーカスしたことを外側に知らせるだけで、ページには何もしない。
+  // 書き出しは src.value をそのまま使うので、この見張りは入らない。
+  var ZOOM_GUARD='<script>(function(){'
+    +'var s=document.currentScript;if(s&&s.parentNode)s.parentNode.removeChild(s);'
+    +'var P=window.parent;if(!P||P===window)return;'
+    +'var NO=/^(button|submit|reset|checkbox|radio|range|color|file|image|hidden)$/i;'
+    +'function isField(el){for(;el&&el.nodeType===1;el=el.parentNode){var n=el.nodeName;'
+    +'if(n==="TEXTAREA"||n==="SELECT")return true;'
+    +'if(n==="INPUT")return !NO.test(el.type);'
+    +'if(n==="LABEL")return !!el.control&&isField(el.control);'
+    +'if(el.isContentEditable)return true;}return false;}'
+    +'function send(k){try{P.postMessage({hvZoom:k},"*");}catch(e){}}'
+    +'document.addEventListener("touchstart",function(e){if(isField(e.target))send("lock");},{capture:true,passive:true});'
+    +'document.addEventListener("focusin",function(e){if(isField(e.target))send("focus");},true);'
+    +'})();<\/script>';
+  function withZoomGuard(t){
+    if(!IOS) return t;
+    // doctype より前に入れると quirks モードになるので、doctype の直後に入れる。
+    var m=/^\uFEFF?\s*(?:<!--[\s\S]*?-->\s*)*<!doctype[^>]*>/i.exec(t);
+    var at=m?m[0].length:(t.charCodeAt(0)===0xFEFF?1:0);
+    return t.slice(0,at)+ZOOM_GUARD+t.slice(at);
+  }
   function loadHtml(t, wait){
     var f=document.createElement('iframe');
     f.id='frame';
@@ -256,12 +304,13 @@ body.dragging .empty-hit{
       if(wait) setLoading(false);
     };
     f.addEventListener('load', finish);
+    var page=withZoomGuard(t);
     try{
-      var url=URL.createObjectURL(new Blob([t],{type:'text/html;charset=utf-8'}));
+      var url=URL.createObjectURL(new Blob([page],{type:'text/html;charset=utf-8'}));
       lastUrl=url;
       f.src=url;
     }catch(e){
-      f.srcdoc=t;
+      f.srcdoc=page;
     }
     if(wait) setLoading(true);
     stage.insertBefore(f, empty);
