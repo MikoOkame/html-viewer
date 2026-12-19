@@ -140,6 +140,7 @@ body.dragging .empty-hit{
   <b id="name">HTML Viewer</b>
   <button type="button" id="clearBtn" aria-label="消す">消す</button>
   <span class="spacer"></span>
+  <button type="button" id="reloadBtn" disabled>再読込</button>
   <button type="button" id="paste">貼る</button>
   <button type="button" id="srcBtn">ソース</button>
   <button type="button" id="undoBtn" disabled>Undo</button>
@@ -278,6 +279,7 @@ body.dragging .empty-hit{
     document.getElementById('undoBtn').disabled=histAt<=0;
     document.getElementById('redoBtn').disabled=histAt>=history.length-1;
     document.getElementById('exportBtn').disabled=!hasContent;
+    document.getElementById('reloadBtn').disabled=!hasContent;
   }
   function pushSnap(snap){
     if(sameSnap(history[histAt],snap)) return;
@@ -470,6 +472,9 @@ body.dragging .empty-hit{
   document.getElementById('redoBtn').onclick=redo;
   document.getElementById('clearBtn').onclick=clearAll;
   document.getElementById('exportBtn').onclick=exportHtml;
+  document.getElementById('reloadBtn').onclick=function(){
+    if(hasContent&&src.value.trim()) loadHtml(src.value, true);
+  };
   var fsBtn=document.getElementById('fsBtn');
   if(fsBtn) fsBtn.onclick=enterFS;
   var exitFsBtn=document.getElementById('exitFs');
