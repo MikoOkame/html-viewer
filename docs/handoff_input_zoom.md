@@ -6,13 +6,13 @@
 - 羽結び側は対策済み：欄の文字は 16px、viewport に `maximum-scale=1`（と `user-scalable=no`）。
 
 ## やったこと
-1. HTML Viewer の `index.html` 5 行目の viewport に `maximum-scale=1` を足した（4f0516c）。
+1. HTML Viewer の `index.html` 5 行目の viewport に `maximum-scale=1` を足した（3f61fc7）。
    見立て：iframe の中のページの viewport は使われず、外側の viewport が効く（実機では未確認）。
-2. **N から「読み込んだ HTML の中のボタンが全部押せなくなった」**。すぐ外した（72f00a5）。今の viewport は元のまま：
+2. **N から「読み込んだ HTML の中のボタンが全部押せなくなった」**。すぐ外した（b46878c）。今の viewport は元のまま：
    `width=device-width, initial-scale=1, viewport-fit=cover`
 
-3. **切り分け（N、iPhone 実機）**：72f00a5（`maximum-scale=1` なし、再読込ボタンあり）では、中のボタンも欄も押せる。欄に触ると拡大される。
-   → ボタンが押せなくなった原因は `maximum-scale=1`。再読込ボタン（ec27962）ではない。なぜ `maximum-scale=1` で押せなくなるのかは分かっていない（パソコンの Chromium では再現しない）。
+3. **切り分け（N、iPhone 実機）**：b46878c（`maximum-scale=1` なし、再読込ボタンあり）では、中のボタンも欄も押せる。欄に触ると拡大される。
+   → ボタンが押せなくなった原因は `maximum-scale=1`。再読込ボタン（dfa3574）ではない。なぜ `maximum-scale=1` で押せなくなるのかは分かっていない（パソコンの Chromium では再現しない）。
 4. **欄に触れた間だけ `maximum-scale=1` を入れる**（N の了承、12/19）。`index.html` の `withZoomGuard`・`zoomLock`。
    - iPhone・iPad のときだけ、読み込んだ HTML の doctype の直後に短いスクリプトを入れる。中で入力欄（`input`・`textarea`・`select`・contenteditable・それを包む `label`）に指が触れたら（touchstart）、外側に postMessage で知らせる。スクリプトは動き出してすぐ自分の `<script>` 要素を消す。
    - 外側はその知らせで viewport に `maximum-scale=1` を足す。中で欄にフォーカスが移ったら 0.5 秒後に外す。フォーカスが来なければ 1.5 秒で外す。
